@@ -1,0 +1,13 @@
+import React,{useState,useEffect} from 'react';
+import {createRoot} from 'react-dom/client';
+import {BrowserRouter,Routes,Route,NavLink,useLocation,Navigate} from 'react-router-dom';
+import api,{errorMessage} from './api';
+import MahasiswaPage from './pages/MahasiswaPage';
+import ProdiPage from './pages/ProdiPage';
+import './style.css';
+function PageHeader({logged,onLogout,onLogin}){const loc=useLocation();return <header><small>PENGEMBANGAN APLIKASI WEB II</small><h1>Latihan Mandiri 23–25</h1><nav><NavLink to="/" end>Mahasiswa</NavLink><NavLink to="/prodi">Program Studi</NavLink>{logged?<button onClick={onLogout}>Logout</button>:<button onClick={onLogin}>Login</button>}</nav><h2>{loc.pathname==='/prodi'?'Program Studi':'Mahasiswa'}</h2></header>}
+function App(){const [logged,setLogged]=useState(!!localStorage.getItem('token'));const [show,setShow]=useState(false);const [register,setRegister]=useState(false);const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+useEffect(()=>{const f=()=>{setLogged(false);setShow(true);setMessage('Sesi berakhir. Silakan login ulang.');};window.addEventListener('session-expired',f);return()=>window.removeEventListener('session-expired',f);},[]);
+async function auth(e){e.preventDefault();setBusy(true);setMessage('');const body=Object.fromEntries(new FormData(e.currentTarget));try{const {data}=await api.post(register?'/auth/register':'/auth/login',body);if(register){setRegister(false);setMessage('Registrasi berhasil. Silakan login.');}else{localStorage.setItem('token',data.token);setLogged(true);setShow(false);}}catch(e){setMessage(errorMessage(e));}finally{setBusy(false);}}
+return <main><PageHeader logged={logged} onLogin={()=>setShow(!show)} onLogout={()=>{localStorage.removeItem('token');setLogged(false);setMessage('');}}/>{message&&<p role="status" className="notice">{message}</p>}{show&&!logged&&<form onSubmit={auth} className="panel"><h3>{register?'Daftar akun':'Login'}</h3><label>Username<input name="username" required/></label><label>Password<input name="password" type="password" required minLength={register?8:undefined}/></label><button disabled={busy}>{register?'Daftar':'Login'}</button> <button type="button" onClick={()=>{setRegister(!register);setMessage('');}}>{register?'Kembali ke login':'Buat akun'}</button></form>}<Routes><Route path="/" element={<MahasiswaPage logged={logged}/>}/><Route path="/prodi" element={<ProdiPage logged={logged}/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></main>}
+createRoot(document.getElementById('root')).render(<BrowserRouter><App/></BrowserRouter>);
