@@ -1,12 +1,14 @@
 import mongoose from 'mongoose';
 import Model from '../models/Mahasiswa.js';
+import Prodi from '../models/Prodi.js';
 const wrap=fn=>async(req,res,next)=>{try{await fn(req,res)}catch(e){next(e)}};
 const missing=res=>res.status(404).json({message:'Data mahasiswa tidak ditemukan'});
 const validId=id=>mongoose.isValidObjectId(id);
-const payload=body=>({nama:body.nama,nim:body.nim});
+const payload=body=>({nama:body.nama,nim:body.nim,...(body.prodiId!==undefined?{prodiId:body.prodiId||null}:{})});
+const validProdi=async body=>!body.prodiId||(validId(body.prodiId)&&!!(await Prodi.exists({_id:body.prodiId})));
 const valid=body=>typeof body.nama==='string' && !!body.nama.trim() && typeof body.nim==='string' && /^\d{7}$/.test(body.nim);
 export const getAll=wrap(async(req,res)=>{const page=Math.max(1,parseInt(req.query.page)||1),limit=Math.min(100,Math.max(1,parseInt(req.query.limit)||10)); const [data,total]=await Promise.all([Model.find().sort({_id:-1}).skip((page-1)*limit).limit(limit),Model.countDocuments()]); res.json({data,page,limit,total});});
 export const getById=wrap(async(req,res)=>{if(!validId(req.params.id)) return missing(res); const data=await Model.findById(req.params.id); if(!data)return missing(res); res.json(data);});
-export const create=wrap(async(req,res)=>{if(!valid(req.body))return res.status(400).json({message:'Nama atau nim tidak valid'});res.status(201).json(await Model.create(payload(req.body)));});
-export const update=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);if(!valid(req.body))return res.status(400).json({message:'Nama atau nim tidak valid'});const data=await Model.findByIdAndUpdate(req.params.id,payload(req.body),{new:true,runValidators:true});if(!data)return missing(res);res.json(data);});
+export const create=wrap(async(req,res)=>{if(!valid(req.body)||!(await validProdi(req.body)))return res.status(400).json({message:'Nama, NIM atau program studi tidak valid'});res.status(201).json(await Model.create(payload(req.body)));});
+export const update=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);if(!valid(req.body)||!(await validProdi(req.body)))return res.status(400).json({message:'Nama, NIM atau program studi tidak valid'});const data=await Model.findByIdAndUpdate(req.params.id,payload(req.body),{new:true,runValidators:true});if(!data)return missing(res);res.json(data);});
 export const remove=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);const data=await Model.findByIdAndDelete(req.params.id);if(!data)return missing(res);res.status(204).end();});

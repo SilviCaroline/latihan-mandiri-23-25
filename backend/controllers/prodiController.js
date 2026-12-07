@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Model from '../models/Prodi.js';
+import Mahasiswa from '../models/Mahasiswa.js';
 const wrap=fn=>async(req,res,next)=>{try{await fn(req,res)}catch(e){next(e)}};
 const missing=res=>res.status(404).json({message:'Data prodi tidak ditemukan'});
 const validId=id=>mongoose.isValidObjectId(id);
@@ -9,4 +10,4 @@ export const getAll=wrap(async(req,res)=>{res.json(await Model.find().sort({_id:
 export const getById=wrap(async(req,res)=>{if(!validId(req.params.id)) return missing(res); const data=await Model.findById(req.params.id); if(!data)return missing(res); res.json(data);});
 export const create=wrap(async(req,res)=>{if(!valid(req.body))return res.status(400).json({message:'Nama atau jenjang tidak valid'});res.status(201).json(await Model.create(payload(req.body)));});
 export const update=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);if(!valid(req.body))return res.status(400).json({message:'Nama atau jenjang tidak valid'});const data=await Model.findByIdAndUpdate(req.params.id,payload(req.body),{new:true,runValidators:true});if(!data)return missing(res);res.json(data);});
-export const remove=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);const data=await Model.findByIdAndDelete(req.params.id);if(!data)return missing(res);res.status(204).end();});
+export const remove=wrap(async(req,res)=>{if(!validId(req.params.id))return missing(res);if(await Mahasiswa.exists({prodiId:req.params.id}))return res.status(409).json({message:"Program studi masih digunakan mahasiswa"});const data=await Model.findByIdAndDelete(req.params.id);if(!data)return missing(res);res.status(204).end();});
